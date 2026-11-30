@@ -71,7 +71,7 @@ export function StoredTable(props: {
                   </div>
                 </td>
                 <td className="muted nowrap" data-label="Held">
-                  {formatWhen(m.startedAt ?? m.createdAt)}
+                  {formatWhen(m.startedAt ?? m.scheduledStart ?? m.createdAt)}
                 </td>
                 <td className="muted nowrap" data-label={extraHead}>
                   {extra(m)}
