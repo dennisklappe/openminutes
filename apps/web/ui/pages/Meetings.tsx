@@ -238,7 +238,9 @@ function Table(props: {
                   <StatusBadge status={m.status} progress={m.progress} />
                 )}
               </td>
-              <td className="muted nowrap">{formatWhen(m.startedAt ?? m.scheduledStart ?? m.createdAt)}</td>
+              <td className="muted nowrap">
+                {formatWhen(m.startedAt ?? m.scheduledStart ?? m.createdAt)}
+              </td>
               <td className="num">{length(m) || '-'}</td>
               <td className="num">
                 {m.participantCount > 0 ? (
