@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.1](https://github.com/dennisklappe/openminutes/compare/v0.5.0...v0.5.1) (2026-11-30)
+
+
+### Bug Fixes
+
+* show the scheduled time for meetings that never started ([#61](https://github.com/dennisklappe/openminutes/issues/61)) ([c95a78c](https://github.com/dennisklappe/openminutes/commit/c95a78ce2d21b9156fa59069e52590a133af4e4c))
+
 ## [0.5.0](https://github.com/dennisklappe/openminutes/compare/v0.4.0...v0.5.0) (2026-11-27)
 
 
