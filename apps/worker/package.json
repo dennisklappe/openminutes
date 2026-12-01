@@ -24,7 +24,7 @@
     "@openminutes/core": "workspace:^",
     "@openminutes/db": "workspace:^",
     "@openminutes/providers": "workspace:^",
-    "undici": "^8.12.3"
+    "undici": "^8.14.0"
   },
   "files": [
     "dist"
