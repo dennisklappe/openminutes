@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.2](https://github.com/dennisklappe/openminutes/compare/v0.5.1...v0.5.2) (2026-12-02)
+
+
+### Bug Fixes
+
+* **deps:** force cross-spawn 7.1.2 ([#63](https://github.com/dennisklappe/openminutes/issues/63)) ([575f44d](https://github.com/dennisklappe/openminutes/commit/575f44dd6b0db8fbd4458173abd85e06b92082d6))
+
 ## [0.5.1](https://github.com/dennisklappe/openminutes/compare/v0.5.0...v0.5.1) (2026-11-30)
 
 
