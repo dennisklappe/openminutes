@@ -161,8 +161,9 @@ export const teams: Platform = {
     if (alone) return { participants: [selfName], speaking: [] };
     // No tiles and no People count: either the bot is alone (Teams hides the
     // count for a single participant) or the count is momentarily unreadable.
-    // Reporting headcount 1 starts the alone timer, which only fires after it
-    // holds for the full timeout, so a transient render cannot end a meeting.
+    // Reporting headcount 1 starts the alone timer — by default 60 seconds
+    // (bot.alone_timeout_seconds) — which only fires after it holds for the
+    // full timeout, so a transient render cannot end a meeting.
     return { participants: [], speaking: [], headcount: room.headcount ?? 1 };
   },
 

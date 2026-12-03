@@ -44,10 +44,28 @@ describe('parseTeamsRoom', () => {
     });
   });
 
+  it('prefers the roster button id and reads the count from its text', () => {
+    const { document } = parseHTML(
+      '<html><body><button id="roster-button"><span>3</span><span>People</span></button></body></html>',
+    ) as unknown as { document: DomNode };
+    expect(parseTeamsRoom(document, teamsRoomSelectors)).toEqual({
+      participants: [],
+      speaking: [],
+      headcount: 3,
+    });
+  });
+
   it('reports no headcount when Teams hides the count for a single participant', () => {
     const { document } = parseHTML(
-      '<html><body><div>Chat</div><div>People</div><div>Raise</div></body></html>',
+      '<html><body><button id="roster-button">People</button><div>Raise</div></body></html>',
     ) as unknown as { document: DomNode };
     expect(parseTeamsRoom(document, teamsRoomSelectors).headcount).toBeUndefined();
+  });
+
+  it('falls back to the People line in the page text when the roster button is missing', () => {
+    const { document } = parseHTML(
+      '<html><body><div>Chat</div><div>4</div><div>People</div><div>Raise</div></body></html>',
+    ) as unknown as { document: DomNode };
+    expect(parseTeamsRoom(document, teamsRoomSelectors).headcount).toBe(4);
   });
 });
