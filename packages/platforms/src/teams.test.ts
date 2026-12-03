@@ -52,7 +52,7 @@ describe('teams.allowedDisplayName', () => {
 
   it('maps typographic apostrophes to the allowed one', () => {
     expect(allowedDisplayName('O’Brien’s Bot')).toBe("O'Brien's Bot");
-    expect(allowedDisplayName("O’Brien")).toBe("O'Brien");
+    expect(allowedDisplayName('O’Brien')).toBe("O'Brien");
   });
 
   it('keeps combining marks that NFC does not compose', () => {
