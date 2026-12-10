@@ -7,7 +7,8 @@ const CHAT_FLUSH_INTERVAL_MS = 30_000;
 
 interface ChatScraperOptions {
   platform: Platform;
-  page: Page;
+  /** The page itself, or a getter when the bot may rejoin on a new page during the meeting. */
+  page: Page | (() => Page);
   selfName: string;
   startedAt: Date;
   save: (messages: TrackedChat[]) => Promise<void>;
@@ -28,6 +29,7 @@ export function startChatScraper({
   pollIntervalMs = CHAT_POLL_INTERVAL_MS,
   flushIntervalMs = CHAT_FLUSH_INTERVAL_MS,
 }: ChatScraperOptions): ChatScraper {
+  const currentPage = typeof page === 'function' ? page : () => page;
   const tracker = new ChatTracker(selfName);
   const state = { running: true };
 
@@ -45,7 +47,7 @@ export function startChatScraper({
   const poll = async () => {
     try {
       const now = new Date();
-      const scraped = await platform.scrapeChat(page, selfName);
+      const scraped = await platform.scrapeChat(currentPage(), selfName);
       tracker.observe(scraped, now, now.getTime() - startedAt.getTime());
     } catch {
       // The page may be navigating or closing, the next poll or the watch loop will tell.
