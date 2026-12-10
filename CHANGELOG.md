@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.5.2](https://github.com/dennisklappe/openminutes/compare/v0.5.1...v0.5.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **bot:** rejoin after a browser crash instead of ending the meeting ([#69](https://github.com/dennisklappe/openminutes/issues/69)) ([2395714](https://github.com/dennisklappe/openminutes/commit/2395714e4fa43ff8caf869b9fef5c8d347cb4872))
+* **deps:** force cross-spawn 7.1.2 ([#63](https://github.com/dennisklappe/openminutes/issues/63)) ([575f44d](https://github.com/dennisklappe/openminutes/commit/575f44dd6b0db8fbd4458173abd85e06b92082d6))
+* **deps:** force dompurify 3.4.18 or newer ([#68](https://github.com/dennisklappe/openminutes/issues/68)) ([0451871](https://github.com/dennisklappe/openminutes/commit/04518713b1b2458fbeab25a23bd1c8b6e8208891))
+
 ## [0.5.1](https://github.com/dennisklappe/openminutes/compare/v0.5.0...v0.5.1) (2026-11-30)
 
 
