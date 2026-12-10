@@ -15,7 +15,8 @@ stateDiagram-v2
     joining --> failed
     in_lobby --> failed: not admitted in time
     recording --> ended: meeting over, bot alone,<br/>removed or max duration
-    recording --> failed: bot or browser died
+    recording --> recording: browser crashed,<br/>bot rejoins
+    recording --> failed: bot process died
     ended --> processing
     processing --> transcribed
     processing --> failed
@@ -74,6 +75,14 @@ A physical meeting is often skipped and then recorded on your phone or imported.
 ## When the bot cannot get in
 
 Settings, General, Meeting limits sets the lobby wait (default 10 minutes), how long the bot stays alone (default 60 seconds) and its longest stay. If nobody admits the bot in time, the meeting fails with `Nobody admitted the bot within 10 minutes` and the browser closes.
+
+## When the browser crashes
+
+A crashed or frozen meeting page does not end the meeting. The bot starts a fresh browser and joins the same link again, while the audio recording keeps running, so the meeting stays one recording with one transcript. It tries up to 10 times over about 7 minutes (5, 10, 20, 40 seconds, then a minute apart). The status stays `recording` meanwhile.
+
+- It stops trying when the platform says the meeting ended, the bot is denied or blocked, or its sign-in expired. The meeting then ends and the audio so far is transcribed.
+- Leaving because the meeting ended, the bot was alone or the maximum duration was reached works as before, the maximum duration counted from the first join.
+- A short database outage does not stop the bot: heartbeats and the final status are written again a few seconds later.
 
 ## The watchdog
 

@@ -1,5 +1,6 @@
 import { HEARTBEAT_INTERVAL_MS } from '@openminutes/core';
 import { activeMeetingStatuses, and, eq, inArray, meetings, type Database } from '@openminutes/db';
+import { retrying } from './retry.js';
 
 /** Writes the heartbeat and reports whether this claim of the meeting is still active. */
 export async function beat(
@@ -29,9 +30,17 @@ export function startHeartbeat(
   claimedAt: Date,
   onLost: () => void,
   intervalMs = HEARTBEAT_INTERVAL_MS,
+  retryDelayMs = 2_000,
 ): () => void {
+  // A dropped database connection must not cost the meeting, so a failed beat is tried again
+  // within the tick. The worker only gives up after several missed beats.
   const timer = setInterval(() => {
-    void beat(db, meetingId, claimedAt).then(
+    void retrying(() => beat(db, meetingId, claimedAt), {
+      delayMs: retryDelayMs,
+      onRetry: (error) => {
+        console.error(`meeting ${meetingId}: heartbeat failed, trying again`, error);
+      },
+    }).then(
       (alive) => {
         if (!alive) onLost();
       },

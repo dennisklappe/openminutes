@@ -9,7 +9,13 @@ export interface RoomScraper {
   stop(): Promise<RoomRecord>;
 }
 
-export function startRoomScraper(platform: Platform, page: Page, selfName: string): RoomScraper {
+/** Takes the page itself, or a getter when the bot may rejoin on a new page during the meeting. */
+export function startRoomScraper(
+  platform: Platform,
+  page: Page | (() => Page),
+  selfName: string,
+): RoomScraper {
+  const currentPage = typeof page === 'function' ? page : () => page;
   const tracker = new RoomTracker();
   const startedAt = new Date();
   const elapsed = () => Date.now() - startedAt.getTime();
@@ -19,7 +25,7 @@ export function startRoomScraper(platform: Platform, page: Page, selfName: strin
     while (state.running) {
       const began = Date.now();
       try {
-        tracker.observe(await platform.scrapeRoom(page, selfName), elapsed());
+        tracker.observe(await platform.scrapeRoom(currentPage(), selfName), elapsed());
       } catch {
         // The page may be navigating or closing, the next sample or the watch loop will tell.
       }

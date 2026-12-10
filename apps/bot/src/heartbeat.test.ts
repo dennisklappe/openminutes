@@ -77,4 +77,31 @@ describe('heartbeat', () => {
     });
     stop();
   });
+
+  it('tries a beat again after a dropped database connection instead of losing the meeting', async () => {
+    vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval'] });
+    const id = await insert('recording');
+    let failures = 1;
+    const flaky = new Proxy(test.db, {
+      get(target, key, receiver) {
+        if (key === 'update' && failures > 0) {
+          failures -= 1;
+          return () => {
+            throw new Error('Connection terminated unexpectedly');
+          };
+        }
+        return Reflect.get(target, key, receiver) as unknown;
+      },
+    });
+    const lost = vi.fn();
+    const stop = startHeartbeat(flaky, id, claimedAt, lost, 1000, 1);
+
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.waitFor(async () => {
+      expect(await heartbeatOf(id)).not.toBeNull();
+    });
+    expect(failures).toBe(0);
+    expect(lost).not.toHaveBeenCalled();
+    stop();
+  });
 });

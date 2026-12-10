@@ -9,7 +9,13 @@ import {
   type SettingsStore,
 } from '@openminutes/core';
 import { audioFiles, eq, meetings, type Database, type MeetingStatus } from '@openminutes/db';
-import { JoinError, parseMeetingLink, platformById, type Platform } from '@openminutes/platforms';
+import {
+  JoinError,
+  parseMeetingLink,
+  platformById,
+  type JoinFailureReason,
+  type Platform,
+} from '@openminutes/platforms';
 import { chromium, type Browser, type BrowserContext, type Page } from 'playwright-core';
 import { createAudioSink, type AudioSink } from './audio-sink.js';
 import { prepareBotSession, type BotSession } from './bot-session.js';
@@ -24,7 +30,8 @@ import { saveChat } from './chat-store.js';
 import { saveRoom } from './room-store.js';
 import { startRoomScraper, type RoomScraper } from './scraper.js';
 import { claimSlot } from './slots.js';
-import { watchMeeting } from './watch.js';
+import { retrying } from './retry.js';
+import { stayInMeeting, watchMeeting } from './watch.js';
 
 interface BotDeps {
   db: Database;
@@ -57,6 +64,18 @@ function withDeadline<T>(work: Promise<T>, ms: number, error: () => Error): Prom
 
 const isSessionExpired = (error: unknown) =>
   error instanceof JoinError && error.reason === 'session_expired';
+
+const FINAL_JOIN_REASONS: readonly JoinFailureReason[] = [
+  'meeting_ended',
+  'denied',
+  'blocked',
+  'anonymous_blocked',
+  'session_expired',
+];
+
+/** A rejoin that failed like this will not work on the next attempt either. */
+const isFinalJoinError = (error: unknown) =>
+  error instanceof JoinError && FINAL_JOIN_REASONS.includes(error.reason);
 
 /**
  * Signs in again with saved credentials after a join found the session expired. Throws the
@@ -180,14 +199,22 @@ export async function runMeeting(
       },
     });
     sink = await createAudioSink(meetingId);
-    const launched = await chromium.launch({
-      headless: false,
-      args: session.chromiumArgs,
-      env: { ...process.env, ...sink.env },
-    });
-    browser = launched;
+    const { chromiumArgs } = session;
+    const audioEnv = sink.env;
+    const launchBrowser = async (): Promise<Browser> => {
+      const launched = await chromium.launch({
+        headless: false,
+        args: chromiumArgs,
+        env: { ...process.env, ...audioEnv },
+      });
+      browser = launched;
+      return launched;
+    };
     const { displayName, cameraOn } = session;
-    const openSession = async (): Promise<{
+    const openSession = async (
+      launched: Browser,
+      onLobby: () => Promise<void>,
+    ): Promise<{
       context: BrowserContext;
       page: Page;
       signedIn: boolean;
@@ -205,9 +232,7 @@ export async function runMeeting(
             cameraOn,
             lobbyTimeoutMs: lobbySeconds * 1000,
             signedIn: accountSession !== undefined,
-            onLobby: async () => {
-              await setStatus('in_lobby');
-            },
+            onLobby,
           },
         );
       } catch (error) {
@@ -218,16 +243,25 @@ export async function runMeeting(
       return { context, page, signedIn: accountSession !== undefined };
     };
     const lobbyTimeout = () => new JoinError('lobby_timeout', lobbyTimeoutMessage(lobbySeconds));
-    const openWithinDeadline = () =>
-      withDeadline(openSession(), lobbySeconds * 1000 + JOIN_DEADLINE_GRACE_MS, lobbyTimeout);
-    let joined;
-    try {
-      joined = await openWithinDeadline();
-    } catch (error) {
-      await signBackIn(deps, account, error);
-      joined = await openWithinDeadline();
-    }
-    const { context, page } = joined;
+    const joinWith = async (launched: Browser, onLobby: () => Promise<void>) => {
+      const openWithinDeadline = () =>
+        withDeadline(
+          openSession(launched, onLobby),
+          lobbySeconds * 1000 + JOIN_DEADLINE_GRACE_MS,
+          lobbyTimeout,
+        );
+      try {
+        return await openWithinDeadline();
+      } catch (error) {
+        await signBackIn(deps, account, error);
+        return await openWithinDeadline();
+      }
+    };
+    const joined = await joinWith(await launchBrowser(), async () => {
+      await setStatus('in_lobby');
+    });
+    const { context } = joined;
+    let { page } = joined;
 
     if (joined.signedIn && account) {
       await account
@@ -265,30 +299,50 @@ export async function runMeeting(
         });
       },
     });
-    scraper = startRoomScraper(platform, page, displayName);
+    scraper = startRoomScraper(platform, () => page, displayName);
     chatScraper = startChatScraper({
       platform,
-      page,
+      page: () => page,
       selfName: displayName,
       startedAt: scraper.startedAt,
       save: (messages) => saveChat(db, meetingId, messages),
     });
     await setStatus('recording', { startedAt: scraper.startedAt });
 
-    const reason = await watchMeeting(platform, page, {
-      maxDurationMs: maxMinutes * 60_000,
-      aloneTimeoutMs: aloneSeconds * 1000,
-      pollIntervalMs: POLL_INTERVAL_MS,
-      participantCount: () => scraper?.tracker.count ?? Number.POSITIVE_INFINITY,
-      onPoll: guardMic(platform, page, meetingId),
+    const recordingStartedAt = scraper.startedAt.getTime();
+    // The recorder reads the audio sink, not the browser, so it keeps running while the bot
+    // rejoins after a crash and the meeting stays one continuous recording.
+    const reason = await stayInMeeting({
+      watch: () =>
+        watchMeeting(platform, page, {
+          maxDurationMs: maxMinutes * 60_000,
+          aloneTimeoutMs: aloneSeconds * 1000,
+          pollIntervalMs: POLL_INTERVAL_MS,
+          startedAt: recordingStartedAt,
+          participantCount: () => scraper?.tracker.count ?? Number.POSITIVE_INFINITY,
+          onPoll: guardMic(platform, page, meetingId),
+        }),
+      rejoin: async () => {
+        console.error(`meeting ${meetingId}: lost the meeting page, rejoining`);
+        await browser?.close().catch(() => undefined);
+        // Status stays recording: in the lobby again the worker would time the wait from the claim.
+        const again = await joinWith(await launchBrowser(), () => Promise.resolve());
+        page = again.page;
+        await keepMicMuted(platform, page, meetingId);
+        console.log(`meeting ${meetingId}: rejoined`);
+      },
+      isFinal: isFinalJoinError,
+      stopped: () => watchdog.closed,
+      deadline: recordingStartedAt + maxMinutes * 60_000,
     });
+    if (watchdog.closed) throw new Error('closed by the worker watchdog');
     console.log(`meeting ${meetingId} finished: ${reason}`);
     await persistRoom();
     await persistChat();
-    await platform.leave(page);
+    await platform.leave(page).catch(() => undefined);
     await recording.stop();
-    await setStatus('ended', { endedAt: new Date() });
-    await deps.queue.send('meeting.process', { meetingId });
+    await retrying(() => setStatus('ended', { endedAt: new Date() }));
+    await retrying(() => deps.queue.send('meeting.process', { meetingId }));
   } catch (error) {
     if (isSessionExpired(error) && account) {
       await account.markExpired(deps.settings).catch(() => undefined);
