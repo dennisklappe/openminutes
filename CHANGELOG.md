@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.3](https://github.com/dennisklappe/openminutes/compare/v0.5.2...v0.5.3) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** force css-what 8.1.0 or newer ([#70](https://github.com/dennisklappe/openminutes/issues/70)) ([74d1d15](https://github.com/dennisklappe/openminutes/commit/74d1d154574130d34329aa2422675e3336e3f6cb))
+
 ## [0.5.2](https://github.com/dennisklappe/openminutes/compare/v0.5.1...v0.5.2) (2026-12-10)
 
 
