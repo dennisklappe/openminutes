@@ -14,8 +14,14 @@ const teamsPages = [
   'left',
 ];
 
+/** The fake Meet page with the recorded dialog in its template. */
+export const meetFixturePage = (): string =>
+  read('meet/index.html')
+    .toString('utf8')
+    .replace('<!-- dialog-recording.html -->', read('meet/dialog-recording.html').toString('utf8'));
+
 export function fixturePage(url: URL): Buffer | undefined {
-  if (url.hostname === 'meet.google.com') return read('meet/index.html');
+  if (url.hostname === 'meet.google.com') return Buffer.from(meetFixturePage());
   if (url.hostname === 'whereby.com') return read('whereby/index.html');
   if (url.hostname === 'login.microsoftonline.com') return read('teams/sign-in.html');
   if (!teamsHosts.has(url.hostname)) return undefined;

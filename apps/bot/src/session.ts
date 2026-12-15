@@ -115,6 +115,16 @@ function guardMic(platform: Platform, page: Page, meetingId: string): () => Prom
   };
 }
 
+/** Runs on every watch poll: closes dialogs that cover the call and keeps the microphone muted. */
+function inCall(platform: Platform, page: Page, meetingId: string): () => Promise<void> {
+  const mic = guardMic(platform, page, meetingId);
+  return async () => {
+    const dismissed = await platform.dismissDialogs?.(page).catch(() => false);
+    if (dismissed) console.log(`meeting ${meetingId}: closed a dialog that covered the call`);
+    await mic();
+  };
+}
+
 export async function runMeeting(
   deps: BotDeps,
   { meetingId, scheduledStart }: JoinJobPayload,
@@ -320,7 +330,7 @@ export async function runMeeting(
           pollIntervalMs: POLL_INTERVAL_MS,
           startedAt: recordingStartedAt,
           participantCount: () => scraper?.tracker.count ?? Number.POSITIVE_INFINITY,
-          onPoll: guardMic(platform, page, meetingId),
+          onPoll: inCall(platform, page, meetingId),
         }),
       rejoin: async () => {
         console.error(`meeting ${meetingId}: lost the meeting page, rejoining`);
@@ -339,7 +349,10 @@ export async function runMeeting(
     console.log(`meeting ${meetingId} finished: ${reason}`);
     await persistRoom();
     await persistChat();
-    await platform.leave(page).catch(() => undefined);
+    // The audio is already recorded: a failed leave only means the browser closes without it.
+    await platform.leave(page).catch((error: unknown) => {
+      console.error(`meeting ${meetingId}: leaving the call failed, closing the browser`, error);
+    });
     await recording.stop();
     await retrying(() => setStatus('ended', { endedAt: new Date() }));
     await retrying(() => deps.queue.send('meeting.process', { meetingId }));

@@ -1,6 +1,6 @@
 # Meet fixtures
 
-`index.html` is the fake meeting page used by the end-to-end run. It stands in for meet.google.com and supports query parameters: `lobby`, `deny`, `blocked`, `signedInOnly`, `direct`, `others`, `speakers`, `joins`, `leaves` and `leaveAfter`.
+`index.html` is the fake meeting page used by the end-to-end run. It stands in for meet.google.com and supports query parameters: `lobby`, `deny`, `blocked`, `signedInOnly`, `direct`, `others`, `speakers`, `joins`, `leaves`, `leaveAfter`, `dialogAfter` and `dialogStuck`.
 
 The fixture models the signed-in prejoin page too. It reads the `SID` cookie on the page: with `SID=fixture-session` (a cookie on `.google.com`, as in a Playwright storage state) there is no name input, the page shows the account name `Bot Account` and joins under it, and `direct` replaces the lobby with a `Join now` button for a host in the same organisation. `signedInOnly` makes the page refuse everybody without that cookie, like the real refusal of signed-out guests. The signed-in page was checked against a live call on 2026-10-22: a signed-in visitor sees no name field, the account name and either Join now or Ask to join, and the lobby shows Leave call already.
 
@@ -24,6 +24,12 @@ The prejoin, lobby and chat parts of `index.html` are hand written from what the
 4. Run `pnpm --filter @openminutes/platforms test`. A broken selector shows up as an empty participant list.
 
 `room-changed-dom.html` models a redesign where none of the selectors match: the parser must return an empty list, which the bot treats as "scrape failed" rather than "everyone left".
+
+## Dialog fixture
+
+`dialog-recording.html` is a modal dialog in the markup Meet uses for its Material dialogs: a root with `data-disable-scrim-click-to-close="true"` whose scrim covers the page and takes every click, an `alertdialog` and its buttons. It is hand written from a report (issue #73, a meeting with Google recording and Gemini notes) where such a dialog blocked the Leave call button; re-record it from a live call when one shows up. `src/fixture-pages.ts` puts it in the `<template id="dialog">` of `index.html`.
+
+`dialogAfter` shows it that many milliseconds after the admission. At `0` it models the consent step: the room shows only the bot until Join now is pressed. `dialogStuck` removes Join now, so the bot cannot close it and has to leave without a pointer click. The bot never presses Leave meeting in a dialog: `MEET_DIALOG_DISMISS` lists the buttons it may press.
 
 ## Microphone probe
 

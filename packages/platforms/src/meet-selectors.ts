@@ -1,6 +1,6 @@
 import type { Page } from 'playwright-core';
 
-export const MEET_SELECTORS_VERSION = '2026-10-22';
+export const MEET_SELECTORS_VERSION = '2026-12-15';
 
 export const meetLocators = (page: Page) => ({
   nameInput: page.locator('input[aria-label="Your name"]'),
@@ -18,4 +18,14 @@ export const meetLocators = (page: Page) => ({
   chatClosedButton: page.locator('button[aria-label="Chat with everyone"][aria-pressed="false"]'),
   chatInput: page.locator('textarea[aria-label="Send a message"]'),
   chatSend: page.locator('button[aria-label="Send a message"]'),
+  // Modal dialogs, such as the recording or Gemini notes notice, cover the call and take every click.
+  blockingDialog: page
+    .locator(
+      '[data-disable-scrim-click-to-close], [role="alertdialog"], [role="dialog"][aria-modal="true"]',
+    )
+    .filter({ visible: true }),
 });
+
+/** Buttons that close a blocking dialog and keep the bot in the call. Leave buttons never match. */
+export const MEET_DIALOG_DISMISS =
+  /^(Join now|Got it|OK|Okay|Continue|Dismiss|I understand|Accept|Not now|No thanks|Close)$/i;

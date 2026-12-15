@@ -1,11 +1,12 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { chromium, type Browser, type Page } from 'playwright-core';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { meetFixturePage } from './fixture-pages.js';
 import { detectPlatform } from './index.js';
 import { meet } from './meet.js';
 import { JoinError } from './types.js';
 
-const fixture = readFileSync(new URL('../fixtures/meet/index.html', import.meta.url), 'utf8');
+const fixture = meetFixturePage();
 const hasChromium = existsSync(chromium.executablePath());
 
 describe('meet.detect', () => {
@@ -173,6 +174,58 @@ describe.skipIf(!hasChromium)('meet join flow against the fixture', () => {
       lobbyTimeoutMs: 1_500,
     });
     await expect(attempt).rejects.toMatchObject({ reason: 'lobby_timeout' });
+  });
+
+  describe('with a dialog over the call (dialog-recording.html)', () => {
+    const dialog = (page: Page) => page.locator('[data-disable-scrim-click-to-close]');
+    const people = async (page: Page) =>
+      (await meet.scrapeRoom(page, 'OpenMinutes Notetaker')).participants;
+
+    it('presses Join now on the recording consent dialog and sees the room', async () => {
+      const page = await open();
+      await meet.join(
+        page,
+        'https://meet.google.com/abc-defg-hij?lobby=100&dialogAfter=0',
+        options(),
+      );
+      expect(await dialog(page).count()).toBe(0);
+      expect(await meet.state(page)).toBe('active');
+      await expect.poll(() => people(page)).toEqual(['Alice', 'Bob', 'OpenMinutes Notetaker']);
+    });
+
+    it('closes a notice that appears during the call, then sends chat', async () => {
+      const page = await open();
+      await meet.join(
+        page,
+        'https://meet.google.com/abc-defg-hij?lobby=100&dialogAfter=1500',
+        options(),
+      );
+      await dialog(page).waitFor();
+      await expect(
+        page.locator('button[aria-label="Chat with everyone"]').click({ timeout: 300 }),
+      ).rejects.toThrow(/intercepts pointer events/);
+
+      expect(await meet.dismissDialogs?.(page)).toBe(true);
+      expect(await dialog(page).count()).toBe(0);
+      expect(await meet.dismissDialogs?.(page)).toBe(false);
+      await meet.sendChatMessage(page, 'Hello from OpenMinutes');
+      expect(await page.locator('body').getAttribute('data-chat')).toBe('Hello from OpenMinutes');
+    }, 20_000);
+
+    it('leaves although a dialog it cannot close takes every click', async () => {
+      const page = await open();
+      await meet.join(
+        page,
+        'https://meet.google.com/abc-defg-hij?lobby=100&dialogAfter=0&dialogStuck=1',
+        options(),
+      );
+      expect(await dialog(page).count()).toBe(1);
+      expect(await meet.state(page)).toBe('active');
+
+      await meet.leave(page);
+      expect(await meet.state(page)).toBe('ended');
+      expect(await page.getByText('You left the meeting').isVisible()).toBe(true);
+    }, 20_000);
   });
 
   describe('signed in with a Google account', () => {

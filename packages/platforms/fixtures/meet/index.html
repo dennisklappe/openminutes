@@ -17,6 +17,19 @@
         margin: 4px;
         padding: 1rem;
       }
+      /* Like Meet's modal dialogs: the scrim covers the page and takes every click. */
+      [data-disable-scrim-click-to-close] {
+        position: fixed;
+        inset: 0;
+        z-index: 10;
+        display: grid;
+        place-items: center;
+        background: rgb(0 0 0 / 0.3);
+      }
+      [role='alertdialog'] {
+        background: #fff;
+        padding: 1rem;
+      }
       [jsname='QgSmzd']:not(.gjg47c) {
         background: #2a9d4a;
         height: 6px;
@@ -52,6 +65,7 @@
       </aside>
     </section>
     <button aria-label="Leave call" id="leave" hidden>Leave</button>
+    <template id="dialog"><!-- dialog-recording.html --></template>
 
     <script>
       const params = new URLSearchParams(location.search);
@@ -240,6 +254,24 @@
         );
       }
 
+      // dialogAfter shows dialog-recording.html that many ms after the admission. At 0 it is the
+      // consent step: the room shows only the bot until Join now. dialogStuck drops its Join now.
+      const openDialog = () => {
+        const dialog = $('dialog').content.firstElementChild?.cloneNode(true);
+        if (!dialog) return;
+        if (params.get('dialogAfter') !== '0') delete dialog.dataset.consent;
+        if (params.has('dialogStuck'))
+          dialog.querySelector('[data-mdc-dialog-action="ok"]').remove();
+        document.body.append(dialog);
+      };
+      document.addEventListener('click', (event) => {
+        const action = event.target.closest?.('[data-mdc-dialog-action]');
+        if (!action) return;
+        action.closest('[data-disable-scrim-click-to-close]').remove();
+        if (action.dataset.mdcDialogAction === 'leave') $('leave').click();
+      });
+      const consentPending = () => document.querySelector('[data-consent]') !== null;
+
       $('join')?.addEventListener('click', () => {
         const name = signedIn ? accountName : document.querySelector('input').value;
         const camera = $('camera').getAttribute('aria-label').startsWith('Turn off');
@@ -259,6 +291,7 @@
             if (camera) showCamera();
             $('tone').src = tone();
             $('tone').play();
+            if (params.has('dialogAfter')) setTimeout(openDialog, number('dialogAfter', 0));
             const joinedAt = Date.now();
             const tick = () => {
               const at = Date.now() - joinedAt;
@@ -269,7 +302,7 @@
                 name,
               ].filter((n, i, all) => all.indexOf(n) === i);
               render(
-                present,
+                consentPending() ? [name] : present,
                 speakers.filter((e) => at >= e.from && at < e.to).map((e) => e.name),
               );
             };

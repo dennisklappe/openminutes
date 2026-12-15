@@ -50,6 +50,8 @@ export interface Platform {
   join(page: Page, url: string, options: JoinOptions): Promise<void>;
   sendChatMessage(page: Page, text: string): Promise<void>;
   muteMicrophone(page: Page): Promise<boolean>;
+  /** Closes dialogs that cover the call and block clicks. True when one was closed. */
+  dismissDialogs?(page: Page): Promise<boolean>;
   leave(page: Page): Promise<void>;
   state(page: Page): Promise<MeetingState>;
   scrapeRoom(page: Page, selfName: string): Promise<RoomSnapshot>;

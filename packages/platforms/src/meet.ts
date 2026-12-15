@@ -1,7 +1,7 @@
 import type { Locator, Page } from 'playwright-core';
 import { scrapeMeetChat } from './meet-chat.js';
 import { meetSelectors as domSelectors, parseMeetRoom } from './meet-dom.js';
-import { meetLocators } from './meet-selectors.js';
+import { MEET_DIALOG_DISMISS, meetLocators } from './meet-selectors.js';
 import { parseMeetingLink } from './meeting-link.js';
 import { muteMicrophone, type MicControl } from './mic.js';
 import {
@@ -14,6 +14,10 @@ import {
 
 const PAGE_LOAD_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 500;
+const DIALOG_CLICK_TIMEOUT_MS = 2_000;
+const DIALOG_ATTEMPTS = 3;
+const LEAVE_CLICK_TIMEOUT_MS = 5_000;
+const LEFT_TIMEOUT_MS = 2_000;
 
 async function muteIfOn(button: Locator): Promise<void> {
   if (await button.first().isVisible()) await button.first().click();
@@ -30,6 +34,31 @@ const meetMic = (page: Page): MicControl => {
     wait: (ms) => page.waitForTimeout(ms),
   };
 };
+
+/**
+ * Closes modal dialogs that cover the call, such as the notice that the meeting is recorded or that
+ * Gemini takes notes, with a button that keeps the bot in the call. Escape when none matches.
+ * True when a dialog was there and is gone now.
+ */
+async function dismissDialogs(page: Page): Promise<boolean> {
+  const { blockingDialog } = meetLocators(page);
+  let found = false;
+  for (let attempt = 0; attempt < DIALOG_ATTEMPTS; attempt++) {
+    if ((await blockingDialog.count()) === 0) break;
+    found = true;
+    const button = blockingDialog
+      .getByRole('button', { name: MEET_DIALOG_DISMISS })
+      .filter({ visible: true })
+      .first();
+    if (await button.isVisible()) {
+      await button.click({ timeout: DIALOG_CLICK_TIMEOUT_MS }).catch(() => undefined);
+    } else {
+      await page.keyboard.press('Escape');
+    }
+    await page.waitForTimeout(POLL_INTERVAL_MS / 2);
+  }
+  return found && (await blockingDialog.count()) === 0;
+}
 
 const isSignInPage = (page: Page) => new URL(page.url()).hostname === 'accounts.google.com';
 
@@ -94,10 +123,14 @@ export const meet: Platform = {
       }
       await page.waitForTimeout(POLL_INTERVAL_MS);
     }
+    // Meet can hold an admitted bot behind a consent dialog (recording, Gemini notes) that shows
+    // only the bot itself until Join now is pressed.
+    await dismissDialogs(page);
   },
 
   async sendChatMessage(page: Page, text: string): Promise<void> {
     const s = meetLocators(page);
+    await dismissDialogs(page);
     if (!(await s.chatInput.isVisible())) await s.chatButton.click();
     await s.chatInput.fill(text);
     await s.chatSend.click();
@@ -105,9 +138,33 @@ export const meet: Platform = {
 
   muteMicrophone: (page) => muteMicrophone(meetMic(page)),
 
+  dismissDialogs,
+
   async leave(page: Page): Promise<void> {
-    const { leaveButton } = meetLocators(page);
-    if (await leaveButton.isVisible()) await leaveButton.click();
+    const leaveButton = meetLocators(page).leaveButton.first();
+    if (!(await leaveButton.isVisible())) return;
+    await dismissDialogs(page);
+    // A dialog that cannot be closed takes pointer clicks, so fall back to a click event on the
+    // button itself and then to the keyboard.
+    const attempts = [
+      () => leaveButton.click({ timeout: LEAVE_CLICK_TIMEOUT_MS }),
+      () => leaveButton.dispatchEvent('click'),
+      async () => {
+        await leaveButton.focus();
+        await page.keyboard.press('Enter');
+      },
+    ];
+    let lastError: unknown;
+    for (const attempt of attempts) {
+      try {
+        await attempt();
+        await leaveButton.waitFor({ state: 'hidden', timeout: LEFT_TIMEOUT_MS });
+        return;
+      } catch (error) {
+        lastError = error;
+      }
+    }
+    throw new Error('Could not leave the Google Meet call', { cause: lastError });
   },
 
   async state(page: Page): Promise<MeetingState> {
