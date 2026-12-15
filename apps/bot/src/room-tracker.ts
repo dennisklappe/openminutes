@@ -37,6 +37,12 @@ export class RoomTracker {
   /** An empty snapshot without a headcount means the page could not be read (the bot is always in the room), so it is ignored. */
   observe(raw: RoomSnapshot, atMs: number): void {
     if (raw.participants.length === 0 && raw.headcount === undefined) return;
+    if (raw.participants.length === 0) {
+      // Headcount only (cameras off or everyone gone): no names to compare, so
+      // leave the attendance and speaker intervals as they are.
+      this.present = raw.headcount ?? 0;
+      return;
+    }
     const clip = (name: string) => name.slice(0, MAX_ROOM_NAME);
     const snapshot = {
       ...raw,

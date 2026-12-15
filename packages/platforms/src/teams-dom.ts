@@ -15,7 +15,7 @@ export function parseTeamsRoom(root: DomNode, selectors: TeamsRoomSelectors): Ro
   // The People control shows the participant count only while more than one
   // person is in the call, and tiles only render for cameras that are on.
   // The count lets the room tracker tell "alone" apart from "cameras off".
-  // The control is matched by its stable id, not its label — the label is
+  // The control is matched by its stable id, not its label: the label is
   // localized ("People" on English clients only). Its text carries the count
   // as leading digits ("3People"); with a single participant Teams drops the
   // digits, so no digits means the bot is alone. The innerText regex is the

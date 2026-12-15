@@ -41,6 +41,14 @@ describe('RoomTracker', () => {
     expect(tracker.count).toBe(1);
   });
 
+  it('does not mark anyone as left on a headcount-only snapshot', () => {
+    const tracker = new RoomTracker();
+    tracker.observe(room(['bot', 'Alice']), 0);
+    tracker.observe({ participants: [], speaking: [], headcount: 2 }, 1_000);
+    const alice = tracker.finish(3_000).participants.find((p) => p.name === 'Alice');
+    expect(alice).toMatchObject({ joinedMs: 0, leftMs: 3_000 });
+  });
+
   it('ignores empty snapshots that carry no headcount, so a page that cannot be read changes nothing', () => {
     const tracker = new RoomTracker();
     tracker.observe(room(['bot', 'Alice']), 0);
