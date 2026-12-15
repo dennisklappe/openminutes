@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.5.3](https://github.com/dennisklappe/openminutes/compare/v0.5.2...v0.5.3) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** force css-what 8.1.0 or newer ([#70](https://github.com/dennisklappe/openminutes/issues/70)) ([74d1d15](https://github.com/dennisklappe/openminutes/commit/74d1d154574130d34329aa2422675e3336e3f6cb))
+* **platforms:** close Google Meet dialogs that block the bot and leave without a pointer click ([#79](https://github.com/dennisklappe/openminutes/issues/79)) ([c95faf0](https://github.com/dennisklappe/openminutes/commit/c95faf034e404d6012d8f8eda640c034690b223d))
+* **teams:** detect when the bot is alone by reading the People count ([#60](https://github.com/dennisklappe/openminutes/issues/60)) ([e461a17](https://github.com/dennisklappe/openminutes/commit/e461a1715a3c4a614d95bece4e0247ebc242247b))
+* **teams:** keep attendance on headcount-only snapshots ([#81](https://github.com/dennisklappe/openminutes/issues/81)) ([e451c5b](https://github.com/dennisklappe/openminutes/commit/e451c5b9399695d6d1277fccd9f0c659e26d49b0))
+* **teams:** replace characters Teams rejects in the pre-join display name ([#55](https://github.com/dennisklappe/openminutes/issues/55)) ([544a5fd](https://github.com/dennisklappe/openminutes/commit/544a5fd0b3b71907fe2cfc28a2e21965bc2e0a25))
+
 ## [0.5.2](https://github.com/dennisklappe/openminutes/compare/v0.5.1...v0.5.2) (2026-12-10)
 
 
