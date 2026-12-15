@@ -31,6 +31,9 @@ updates:
     ignore:
       - dependency-name: '*'
         update-types: [version-update:semver-major]
+      # torch-free but still native wheels (ctranslate2, onnxruntime, av, sherpa-onnx): bump Python by hand once they ship wheels.
+      - dependency-name: python
+        update-types: [version-update:semver-minor]
     commit-message:
       prefix: chore
   - package-ecosystem: pip
