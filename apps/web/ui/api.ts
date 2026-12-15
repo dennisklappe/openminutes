@@ -1,4 +1,5 @@
 import type { CustomTemplate } from '@openminutes/minutes';
+import type { GoogleBrowserInput, GoogleBrowserState } from '@openminutes/core';
 import type { DeliveryDto, WebhookDto, WebhookEventName, WebhookInput } from '../src/dto.js';
 import type {
   AccountsDto,
@@ -480,6 +481,16 @@ export const api = {
     request<BotSettingsDto>('/settings/bot/camera', { method: 'PUT', file }),
   removeBotCamera: () => request<BotSettingsDto>('/settings/bot/camera', { method: 'DELETE' }),
   googleSession: () => request<GoogleSessionDto>('/settings/bot/google-session'),
+  googleBrowser: () => request<GoogleBrowserState>('/settings/bot/google-browser'),
+  startGoogleBrowser: () =>
+    request<GoogleBrowserState>('/settings/bot/google-browser', { method: 'POST' }),
+  stopGoogleBrowser: (id: string) =>
+    request<GoogleBrowserState>('/settings/bot/google-browser', { method: 'DELETE', body: { id } }),
+  googleBrowserInput: (id: string, input: GoogleBrowserInput) =>
+    request<{ ok: boolean }>('/settings/bot/google-browser', {
+      method: 'PUT',
+      body: { id, input },
+    }),
   importGoogleSession: async (file: File) =>
     request<GoogleSessionDto>('/settings/bot/google-session', {
       method: 'PUT',

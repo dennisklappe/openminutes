@@ -192,7 +192,7 @@ On your phone:
 
 OpenMinutes is early: v0.1.0 is the first release. Expect breaking changes before v1. Progress is on the [roadmap](docs/roadmap.md).
 
-- **Google Meet** refuses signed-out guests from automated browsers. For reliable joins, sign the bot in with a dedicated Google account, see [Meet sign-in](docs/meet-sign-in.md).
+- **Google Meet** refuses signed-out guests from automated browsers. For reliable joins, sign the bot in with a dedicated Google account and set its language to English: the bot currently recognizes English Meet controls and messages. See [Meet sign-in](docs/meet-sign-in.md).
 - **Microsoft Teams** works as a guest, unless the tenant blocks anonymous guests, see [Teams](docs/teams.md).
 - Meetings that block guests, Zoom and Webex are not supported yet.
 - Speaker detection depends on the meeting page and has known limits, see [speakers](docs/speakers.md).
