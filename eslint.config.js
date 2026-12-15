@@ -17,6 +17,11 @@ export default tseslint.config(
       '@typescript-eslint/restrict-template-expressions': ['error', { allowNumber: true }],
     },
   },
+  {
+    // Tests hold a chained Hono app in a plain `Hono` variable; the chained type is a subtype.
+    files: ['**/*.test.ts'],
+    rules: { '@typescript-eslint/no-unsafe-class-instance-assignment': 'off' },
+  },
   { files: ['**/*.js', '**/*.mjs'], ...tseslint.configs.disableTypeChecked },
   {
     files: ['e2e/**/*.mjs', 'scripts/**/*.mjs', 'site/scripts/**/*.mjs'],
