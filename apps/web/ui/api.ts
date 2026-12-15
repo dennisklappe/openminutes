@@ -1,4 +1,5 @@
 import type { CustomTemplate } from '@openminutes/minutes';
+import type { GoogleBrowserInput, GoogleBrowserState } from '@openminutes/core';
 import type { DeliveryDto, WebhookDto, WebhookEventName, WebhookInput } from '../src/dto.js';
 import type {
   AccountsDto,
@@ -145,6 +146,16 @@ export interface ProviderSettingsClient {
 export interface ReprocessOptions {
   language?: string;
   speakers?: number | null;
+}
+
+export type MeetJoinStage = 'prejoin' | 'lobby' | 'connected';
+export interface MeetBrowserState {
+  id: string;
+  mode: 'running' | 'pausing' | 'manual' | 'expired' | 'closed';
+  expiresAt: string | null;
+  message: string | null;
+  suggestion: MeetJoinStage | null;
+  image: string;
 }
 
 export interface MeetingFilter {
@@ -480,6 +491,31 @@ export const api = {
     request<BotSettingsDto>('/settings/bot/camera', { method: 'PUT', file }),
   removeBotCamera: () => request<BotSettingsDto>('/settings/bot/camera', { method: 'DELETE' }),
   googleSession: () => request<GoogleSessionDto>('/settings/bot/google-session'),
+  setGoogleJoinAssistance: (enabled: boolean) =>
+    request<GoogleSessionDto>('/settings/bot/google-join-assistance', {
+      method: 'PUT',
+      body: { enabled },
+    }),
+  googleBrowser: () => request<GoogleBrowserState>('/settings/bot/google-browser'),
+  startGoogleBrowser: () =>
+    request<GoogleBrowserState>('/settings/bot/google-browser', { method: 'POST' }),
+  stopGoogleBrowser: (id: string) =>
+    request<GoogleBrowserState>('/settings/bot/google-browser', { method: 'DELETE', body: { id } }),
+  googleBrowserInput: (id: string, input: GoogleBrowserInput) =>
+    request<{ ok: boolean }>('/settings/bot/google-browser', {
+      method: 'PUT',
+      body: { id, input },
+    }),
+  meetBrowser: (meetingId: string) =>
+    request<MeetBrowserState>(`/meetings/${meetingId}/meet-browser`),
+  meetBrowserCommand: (
+    meetingId: string,
+    body: { id: string } & (
+      | { action: 'pause' }
+      | { action: 'resume'; stage: MeetJoinStage }
+      | { action: 'input'; input: GoogleBrowserInput }
+    ),
+  ) => request<{ ok: boolean }>(`/meetings/${meetingId}/meet-browser`, { method: 'POST', body }),
   importGoogleSession: async (file: File) =>
     request<GoogleSessionDto>('/settings/bot/google-session', {
       method: 'PUT',

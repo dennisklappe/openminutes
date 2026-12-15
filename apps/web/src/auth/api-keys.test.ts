@@ -117,6 +117,17 @@ describe('API keys', () => {
       body: '{}',
     });
     expect(cookieOnly.status).toBe(403);
+    const browserPath = '/api/meetings/00000000-0000-4000-8000-000000000000/meet-browser';
+    expect((await app.request(browserPath)).status).toBe(401);
+    expect(
+      (
+        await app.request(browserPath, {
+          method: 'POST',
+          headers: { 'content-type': 'text/plain', origin: 'https://evil.example', cookie },
+          body: '{}',
+        })
+      ).status,
+    ).toBe(403);
   });
 
   it('lets a read key GET and HEAD but not write', async () => {
@@ -143,6 +154,12 @@ describe('API keys', () => {
       ['POST', '/api/settings/api-keys'],
       ['DELETE', `/api/settings/api-keys/${full.key.id}`],
       ['GET', '/api/settings/webhooks'],
+      ['GET', '/api/settings/bot/google-browser'],
+      ['GET', '/api/meetings/00000000-0000-4000-8000-000000000000/meet-browser'],
+      ['POST', '/api/meetings/00000000-0000-4000-8000-000000000000/meet-browser'],
+      ['POST', '/api/settings/bot/google-browser'],
+      ['PUT', '/api/settings/bot/google-browser'],
+      ['DELETE', '/api/settings/bot/google-browser'],
       ['GET', '/api/settings/webhooks/events'],
       ['POST', '/api/settings/webhooks'],
       ['PATCH', '/api/settings/webhooks/00000000-0000-4000-8000-000000000000'],

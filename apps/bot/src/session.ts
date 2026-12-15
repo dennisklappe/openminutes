@@ -11,6 +11,7 @@ import {
 import { audioFiles, eq, meetings, type Database, type MeetingStatus } from '@openminutes/db';
 import {
   JoinError,
+  MeetJoinResumed,
   parseMeetingLink,
   platformById,
   type JoinFailureReason,
@@ -32,6 +33,7 @@ import { startRoomScraper, type RoomScraper } from './scraper.js';
 import { claimSlot } from './slots.js';
 import { retrying } from './retry.js';
 import { stayInMeeting, watchMeeting } from './watch.js';
+import { MeetAssistance, type MeetAssistanceRegistry } from './meet-assistance.js';
 
 interface BotDeps {
   db: Database;
@@ -40,7 +42,10 @@ interface BotDeps {
   storage: LocalStorage;
   env: BotEnv;
   launchGoogleBrowser?: LaunchGoogleBrowser;
+  meetAssistance?: MeetAssistanceRegistry;
 }
+
+class RetryAfterSignIn extends Error {}
 
 const POLL_INTERVAL_MS = 2_000;
 const SLOT_RETRY_MS = 30_000;
@@ -164,7 +169,7 @@ export async function runMeeting(
       { meetingId, scheduledStart },
       {
         startAfter: new Date(Date.now() + SLOT_RETRY_MS),
-        expireInSeconds: joinJobExpirySeconds(lobbySeconds, maxMinutes),
+        expireInSeconds: joinJobExpirySeconds(lobbySeconds, maxMinutes, platform.id === 'meet'),
         retryLimit: 0,
       },
     );
@@ -224,6 +229,7 @@ export async function runMeeting(
     const openSession = async (
       launched: Browser,
       onLobby: () => Promise<void>,
+      assisted: boolean,
     ): Promise<{
       context: BrowserContext;
       page: Page;
@@ -233,6 +239,12 @@ export async function runMeeting(
       const context = await launched.newContext(contextOptions(accountSession));
       await installMicGuard(context);
       const page = await context.newPage();
+      const assistance =
+        assisted && platform.id === 'meet' && deps.meetAssistance
+          ? new MeetAssistance(page, db, meetingId, claimedAt, lobbySeconds * 1000)
+          : undefined;
+      if (assistance) deps.meetAssistance?.set(meetingId, assistance);
+      let attemptedSignIn = false;
       try {
         await platform.join(
           page,
@@ -243,33 +255,64 @@ export async function runMeeting(
             lobbyTimeoutMs: lobbySeconds * 1000,
             signedIn: accountSession !== undefined,
             onLobby,
+            ...(assistance && {
+              meetAssistance: {
+                run: <T>(fn: () => Promise<T>) => assistance.run(fn),
+                complete: () => assistance.complete(),
+                waitForHelp: async (failure: unknown): Promise<never> => {
+                  if (!attemptedSignIn && isSessionExpired(failure)) {
+                    attemptedSignIn = true;
+                    let recovered = false;
+                    try {
+                      await assistance.run(() => signBackIn(deps, account, failure));
+                      recovered = true;
+                    } catch (error) {
+                      if (error instanceof MeetJoinResumed) throw error;
+                      failure = error;
+                    }
+                    if (recovered) throw new RetryAfterSignIn();
+                  }
+                  return assistance.waitForHelp(failure);
+                },
+              },
+            }),
           },
         );
       } catch (error) {
         await context.close();
         throw error;
+      } finally {
+        if (assistance) deps.meetAssistance?.remove(meetingId, assistance);
       }
       accountName = botAccountName(accountSession);
       return { context, page, signedIn: accountSession !== undefined };
     };
     const lobbyTimeout = () => new JoinError('lobby_timeout', lobbyTimeoutMessage(lobbySeconds));
-    const joinWith = async (launched: Browser, onLobby: () => Promise<void>) => {
+    const joinWith = async (launched: Browser, onLobby: () => Promise<void>, assisted = false) => {
       const openWithinDeadline = () =>
-        withDeadline(
-          openSession(launched, onLobby),
-          lobbySeconds * 1000 + JOIN_DEADLINE_GRACE_MS,
-          lobbyTimeout,
-        );
+        assisted && platform.id === 'meet' && deps.meetAssistance
+          ? openSession(launched, onLobby, true)
+          : withDeadline(
+              openSession(launched, onLobby, false),
+              lobbySeconds * 1000 + JOIN_DEADLINE_GRACE_MS,
+              lobbyTimeout,
+            );
       try {
         return await openWithinDeadline();
       } catch (error) {
-        await signBackIn(deps, account, error);
+        if (!(error instanceof RetryAfterSignIn)) await signBackIn(deps, account, error);
         return await openWithinDeadline();
       }
     };
-    const joined = await joinWith(await launchBrowser(), async () => {
-      await setStatus('in_lobby');
-    });
+    const assistanceEnabled =
+      platform.id === 'meet' && (await deps.settings.get('bot.google_join_assistance')) === 'true';
+    const joined = await joinWith(
+      await launchBrowser(),
+      async () => {
+        await setStatus('in_lobby');
+      },
+      assistanceEnabled,
+    );
     const { context } = joined;
     let { page } = joined;
 

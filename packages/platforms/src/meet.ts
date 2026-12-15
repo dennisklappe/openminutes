@@ -6,6 +6,8 @@ import { parseMeetingLink } from './meeting-link.js';
 import { muteMicrophone, type MicControl } from './mic.js';
 import {
   JoinError,
+  MeetJoinResumed,
+  type MeetJoinStage,
   type JoinOptions,
   type MeetingState,
   type Platform,
@@ -82,6 +84,107 @@ const sessionExpired = () =>
     'The Google session of the bot expired, sign in again under Settings, Google Meet sign-in',
   );
 
+/** A suggestion only: the signed-in lobby can also show the Leave call button. */
+export async function detectMeetJoinStage(page: Page): Promise<MeetJoinStage | null> {
+  const s = meetLocators(page);
+  if ((await s.blockedNotice.isVisible()) || (await s.deniedNotice.isVisible())) return null;
+  if (await s.lobbyNotice.isVisible()) return 'lobby';
+  if ((await s.joinButton.first().isVisible()) || (await s.nameInput.isVisible())) return 'prejoin';
+  if (await s.leaveButton.isVisible()) return 'connected';
+  return null;
+}
+
+async function assistedJoin(page: Page, url: string, options: JoinOptions): Promise<void> {
+  const assistance = options.meetAssistance;
+  if (!assistance) throw new Error('Missing Meet assistance');
+  const s = meetLocators(page);
+  let stage: 'navigate' | MeetJoinStage = 'navigate';
+  let prejoinDeadline = 0;
+  let lobbyDeadline = 0;
+  let lobbyAnnounced = false;
+  for (;;) {
+    try {
+      if (stage === 'navigate') {
+        await assistance.run(() =>
+          page.goto(url, { waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS }),
+        );
+        stage = 'prejoin';
+        prejoinDeadline = Date.now() + PAGE_LOAD_TIMEOUT_MS;
+      } else if (stage === 'prejoin') {
+        if (!prejoinDeadline) prejoinDeadline = Date.now() + PAGE_LOAD_TIMEOUT_MS;
+        const ready = await assistance.run(async () => {
+          if (options.signedIn && isSignInPage(page)) throw sessionExpired();
+          if (await s.blockedNotice.isVisible())
+            throw new JoinError('blocked', 'Google Meet does not allow this guest to join');
+          return (await s.nameInput.isVisible()) || (await s.joinButton.first().isVisible());
+        });
+        if (!ready) {
+          if (Date.now() > prejoinDeadline) throw new Error('The Meet join page did not load');
+          await assistance.run(() => page.waitForTimeout(POLL_INTERVAL_MS / 2));
+          continue;
+        }
+        await assistance.run(async () => {
+          if (options.signedIn && (await signedOut(page, s.nameInput))) throw sessionExpired();
+        });
+        if (!options.signedIn) {
+          await assistance.run(async () => {
+            if (await s.nameInput.isVisible()) await s.nameInput.fill(options.displayName);
+          });
+        }
+        await assistance.run(() => muteMicrophone(meetMic(page)));
+        if (!options.cameraOn) await assistance.run(() => muteIfOn(s.cameraOn));
+        await assistance.run(() => s.joinButton.first().click());
+        stage = 'lobby';
+        lobbyDeadline = Date.now() + options.lobbyTimeoutMs;
+      } else if (stage === 'lobby') {
+        if (!lobbyDeadline) lobbyDeadline = Date.now() + options.lobbyTimeoutMs;
+        const state = await assistance.run(async () => {
+          if (options.signedIn && (await signedOut(page, s.nameInput))) throw sessionExpired();
+          if (await s.deniedNotice.isVisible())
+            throw new JoinError('denied', 'The host denied the request to join');
+          if (await s.blockedNotice.isVisible())
+            throw new JoinError('blocked', 'Google Meet refused the request to join');
+          const lobby = await s.lobbyNotice.isVisible();
+          return { lobby, connected: (await s.leaveButton.isVisible()) && !lobby };
+        });
+        if (state.connected) {
+          stage = 'connected';
+          continue;
+        }
+        if (state.lobby && !lobbyAnnounced) {
+          lobbyAnnounced = true;
+          await assistance.run(async () => {
+            await options.onLobby();
+          });
+        }
+        if (Date.now() > lobbyDeadline)
+          throw new JoinError('lobby_timeout', 'Nobody admitted the bot before the lobby timeout');
+        await assistance.run(() => page.waitForTimeout(POLL_INTERVAL_MS));
+      } else {
+        await assistance.run(() => dismissDialogs(page));
+        if (assistance.complete()) return;
+      }
+    } catch (error) {
+      if (error instanceof MeetJoinResumed) {
+        stage = error.stage;
+        prejoinDeadline = 0;
+        lobbyDeadline = 0;
+        lobbyAnnounced = false;
+        continue;
+      }
+      try {
+        await assistance.waitForHelp(error);
+      } catch (resume) {
+        if (!(resume instanceof MeetJoinResumed)) throw resume;
+        stage = resume.stage;
+        prejoinDeadline = 0;
+        lobbyDeadline = 0;
+        lobbyAnnounced = false;
+      }
+    }
+  }
+}
+
 export const meet: Platform = {
   id: 'meet',
   label: 'Google Meet',
@@ -89,6 +192,7 @@ export const meet: Platform = {
   detect: (url) => parseMeetingLink(url)?.platform === 'meet',
 
   async join(page: Page, url: string, options: JoinOptions): Promise<void> {
+    if (options.meetAssistance) return assistedJoin(page, url, options);
     const s = meetLocators(page);
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: PAGE_LOAD_TIMEOUT_MS });
     await waitForPrejoin(page, options.signedIn === true);

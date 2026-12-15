@@ -102,6 +102,7 @@ export interface GoogleSessionDto {
   } | null;
   needsAttention: boolean;
   notify: boolean;
+  joinAssistance: boolean;
 }
 
 /** The Microsoft account Teams joins with (issue #50). */

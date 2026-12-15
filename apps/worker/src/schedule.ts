@@ -22,7 +22,7 @@ export async function scheduleMeeting(
     { meetingId, scheduledStart: meeting.scheduledStart?.toISOString() ?? null },
     {
       ...(joinAt > now && { startAfter: joinAt }),
-      expireInSeconds: joinJobExpirySeconds(lobbySeconds, maxMinutes),
+      expireInSeconds: joinJobExpirySeconds(lobbySeconds, maxMinutes, meeting.platform === 'meet'),
       retryLimit: 0,
     },
   );

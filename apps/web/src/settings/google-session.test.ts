@@ -41,6 +41,7 @@ describe('Google session API', () => {
       keepAlive: null,
       needsAttention: false,
       notify: true,
+      joinAssistance: false,
     });
   });
 
@@ -86,6 +87,24 @@ describe('Google session API', () => {
       body: JSON.stringify({ notify: false }),
     });
     expect(((await off.json()) as GoogleSessionDto).notify).toBe(false);
+  });
+
+  it('only enables join assistance when explicitly requested', async () => {
+    for (const enabled of [true, false]) {
+      const response = await app.request('/bot/google-join-assistance', {
+        method: 'PUT',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ enabled }),
+      });
+      expect(((await response.json()) as GoogleSessionDto).joinAssistance).toBe(enabled);
+      expect(await store.get('bot.google_join_assistance')).toBe(String(enabled));
+    }
+    const invalid = await app.request('/bot/google-join-assistance', {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ enabled: 'true' }),
+    });
+    expect(invalid.status).toBe(400);
   });
 
   it('reports a session whose cookies ran out as expired', async () => {

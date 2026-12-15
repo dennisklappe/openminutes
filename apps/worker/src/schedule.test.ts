@@ -49,7 +49,7 @@ describe('scheduleMeeting', () => {
       payload: { meetingId, scheduledStart: null },
     });
     expect(sent[0]?.options?.startAfter).toBeUndefined();
-    expect(sent[0]?.options?.expireInSeconds).toBe(600 + 240 * 60 + 600);
+    expect(sent[0]?.options?.expireInSeconds).toBe(24 * 60 * 60);
   });
 
   it('joins one minute before a future start', async () => {

@@ -83,6 +83,29 @@ describe('failStuckMeetings', () => {
     expect((await row(alive))?.status).toBe('recording');
   });
 
+  it('respects a manual deadline without ignoring stale heartbeats', async () => {
+    const now = at(20 * MINUTE);
+    const alive = await insert('joining', {
+      claimedAt: START,
+      heartbeatAt: now,
+      joinDeadlineAt: at(25 * MINUTE),
+    });
+    const stale = await insert('in_lobby', {
+      claimedAt: START,
+      heartbeatAt: START,
+      joinDeadlineAt: at(25 * MINUTE),
+    });
+    expect(await failStuckMeetings(test.db, limits, now)).toEqual([
+      { id: stale, reason: 'heartbeat' },
+    ]);
+    expect((await row(alive))?.status).toBe('joining');
+    const later = at(25 * MINUTE + 1000);
+    await test.db.update(meetings).set({ heartbeatAt: later }).where(eq(meetings.id, alive));
+    expect(await failStuckMeetings(test.db, limits, later)).toEqual([
+      { id: alive, reason: 'lobby' },
+    ]);
+  });
+
   it('treats an active meeting from before heartbeats existed as stale', async () => {
     const id = await insert('joining', {});
     expect(await failStuckMeetings(test.db, limits, at(HEARTBEAT_STALE_MS + 1000))).toEqual([
