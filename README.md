@@ -47,6 +47,8 @@
 | Imports Fireflies    | Upload your Fireflies data export to bring in the recordings, which are then transcribed and summarised here. |
 | Stays yours          | One Postgres, one volume. Secrets encrypted at rest. No telemetry, no account, no cloud.                      |
 
+The [Record page](docs/phone-recorder.md) keeps its existing microphone mode, especially useful on smartphones for in-person conversations, and adds only a new browser-tab audio source for computers using a desktop Chromium-based browser such as Google Chrome, Microsoft Edge or Chromium: select **Browser tab**, optionally include your microphone, press the red record button, confirm the consent reminder, then choose a tab and enable audio sharing in the browser dialog to record audio only through the same local saving, upload, transcription and optional summary workflow.
+
 ## Install
 
 You need a machine with Docker and about ten minutes.

@@ -41,7 +41,13 @@ flowchart LR
 
 "How many people are talking?" takes Auto (default), 2, 3, 4 or 5+. Use 2 for two people at a table: one microphone hears a quiet second voice as part of the loud one. The choice is remembered on the device and saved with the recording. Change it later from Re-run, Re-run speakers with a number of people.
 
-The level meter shows whether the microphone hears anything. Echo cancellation, noise suppression and automatic gain are on.
+The level meter shows whether the selected audio source has sound. For microphone recording, echo cancellation, noise suppression and automatic gain are on.
+
+### Record a browser tab
+
+On a desktop in Chrome or Edge, select **Browser tab** at the top of Record. The button is disabled with an explanation if tab recording is unavailable. Optionally select **Include my microphone** to capture your voice as well. Press the red record button and confirm the consent reminder; then choose the tab in the browser's sharing dialog and enable tab audio sharing. Use headphones to avoid echo when including the microphone. Only audio is recorded, not the shared video.
+
+Separate level meters show the tab and, if enabled, microphone audio. The recording uses the same local storage, upload and transcription flow as a microphone recording. Stopping the browser's tab sharing also stops and saves the recording. Tab audio capture is browser-dependent and is generally unavailable on phones. If no audio is shared, select a browser tab and enable audio sharing in the browser dialog.
 
 ## Keep the screen on
 
