@@ -31,16 +31,16 @@
   },
   "dependencies": {
     "@openminutes/providers": "workspace:^",
-    "nodemailer": "^10.6.1",
+    "nodemailer": "^10.6.6",
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/mailparser": "^3.9.0",
-    "@types/node": "^22.20.7",
+    "@types/mailparser": "^3.10.0",
+    "@types/node": "^22.20.8",
     "@types/nodemailer": "^8.0.0",
     "@types/smtp-server": "^3.5.10",
-    "mailparser": "^3.15.0",
-    "smtp-server": "^3.21.7",
+    "mailparser": "^3.15.4",
+    "smtp-server": "^3.21.11",
     "vitest": "^5.1.2"
   }
 }
