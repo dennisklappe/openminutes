@@ -57,4 +57,28 @@ describe('signInToGoogle', () => {
     expect(outcome).toEqual({ ok: true });
     expect(fills).toEqual(['input[name="identifier"]=bot@example.com', 'input[name="Passwd"]=pw']);
   });
+
+  it('names the stage and page path when the sign-in times out', async () => {
+    const { page, context } = fakeSignIn();
+    const real = Date.now;
+    let calls = 0;
+    Date.now = () => real() + (calls++ > 3 ? 100_000 : 0);
+    try {
+      const outcome = await signInToGoogle(
+        context,
+        { ...page, waitForTimeout: () => Promise.resolve() },
+        {
+          email: 'bot@example.com',
+          password: 'pw',
+        },
+      );
+      expect(outcome).toEqual({
+        ok: false,
+        reason:
+          'The Google sign-in did not finish in time (before the password step, stuck on /v3/signin/challenge/pwd)',
+      });
+    } finally {
+      Date.now = real;
+    }
+  });
 });
