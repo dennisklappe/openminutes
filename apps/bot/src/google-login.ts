@@ -56,5 +56,13 @@ export async function signInToGoogle(
     }
     await page.waitForTimeout(POLL_MS);
   }
-  return failed('The Google sign-in did not finish in time');
+  const stage = codeSent
+    ? 'after the authenticator code'
+    : passwordSent
+      ? 'after the password'
+      : 'before the password step';
+  // Only the path is reported: the query string of a Google URL can hold tokens.
+  return failed(
+    `The Google sign-in did not finish in time (${stage}, stuck on ${new URL(page.url()).pathname})`,
+  );
 }
