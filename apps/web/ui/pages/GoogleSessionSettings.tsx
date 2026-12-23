@@ -5,6 +5,7 @@ import { SettingsCard } from '../SettingsCard.js';
 import { useSettingsForm } from '../useSettingsForm.js';
 import { AlertIcon, CheckIcon } from '../icons.js';
 import { BotCredentialsCard } from './BotCredentialsCard.js';
+import { GoogleBrowserSignIn } from './GoogleBrowserSignIn.js';
 
 const headline = {
   missing: 'No Google account: the bot joins Google Meet as a guest.',
@@ -67,8 +68,8 @@ function SessionCard({
       description={
         <>
           Use a dedicated Google account, never a personal one. Sign in with the email and password
-          below, or import a session file made on a computer with a browser, see the &quot;Signing
-          the Meet bot in&quot; guide.
+          below, use the server browser, or import a session file, see the &quot;Signing the Meet
+          bot in&quot; guide.
         </>
       }
       actions={
@@ -127,6 +128,7 @@ export function GoogleSessionSettings() {
 
   return (
     <>
+      <GoogleBrowserSignIn onChanged={setState} />
       <SessionCard state={state} onChanged={setState} />
       <BotCredentialsCard
         credentials={state.credentials}

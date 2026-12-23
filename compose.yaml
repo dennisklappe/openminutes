@@ -39,6 +39,10 @@ services:
       OPENMINUTES_ACCESS_AUD: ${OPENMINUTES_ACCESS_AUD:-}
       OPENMINUTES_ACCESS_EMAILS: ${OPENMINUTES_ACCESS_EMAILS:-}
       OPENMINUTES_IMPORT_MAX_GB: ${OPENMINUTES_IMPORT_MAX_GB:-10}
+      OPENMINUTES_BOT_BROWSER_URL: http://bot-browser:3001
+    networks:
+      - default
+      - browser
     ports:
       - '${OPENMINUTES_PORT:-3000}:3000'
     volumes:
@@ -57,6 +61,14 @@ services:
     build: { context: ., target: bot }
     init: true
     shm_size: 1gb
+    environment:
+      <<: *env
+      OPENMINUTES_BROWSER_HOST: bot-browser
+    networks:
+      default:
+      browser:
+        aliases:
+          - bot-browser
     volumes:
       - data:/data
 
@@ -75,3 +87,7 @@ volumes:
   pgdata:
   data:
   models:
+
+networks:
+  browser:
+    internal: true
