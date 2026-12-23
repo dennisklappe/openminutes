@@ -6,6 +6,7 @@ import { openMicrophone } from './microphone.js';
 import { discardRecording, findUnfinished, sealForUpload, type Unfinished } from './recovery.js';
 import { UploadRunner } from './runner.js';
 import { openRecorderDb, RecorderStore } from './store.js';
+import { openTab, type TabCapture } from './tab.js';
 import { ScreenWakeLock, type WakeLockHost, type WakeLockState } from './wakeLock.js';
 
 export type Phase =
@@ -22,6 +23,7 @@ export interface SessionSnapshot {
   wakeLock: WakeLockState;
   wasHidden: boolean;
   unfinished: Unfinished[];
+  source: 'microphone' | 'tab';
 }
 
 const idle: SessionSnapshot = {
@@ -35,6 +37,7 @@ const idle: SessionSnapshot = {
   wakeLock: 'idle',
   wasHidden: false,
   unfinished: [],
+  source: 'microphone',
 };
 
 const ACTIVE: Phase[] = ['recording', 'paused'];
@@ -54,7 +57,16 @@ class RecorderSession {
   private clock = new RecordingClock();
   private wakeLock: ScreenWakeLock | undefined;
   private audio: AudioContext | undefined;
+  private tab: TabCapture | undefined;
   analyser: AnalyserNode | undefined;
+
+  get tabAnalyser(): AnalyserNode | undefined {
+    return this.tab?.tabAnalyser;
+  }
+
+  get microphoneAnalyser(): AnalyserNode | undefined {
+    return this.tab?.microphoneAnalyser;
+  }
 
   subscribe = (listener: () => void) => {
     this.listeners.add(listener);
@@ -104,17 +116,27 @@ class RecorderSession {
     }
   }
 
-  async start(speakers?: number, eventId?: string): Promise<void> {
+  async start(
+    speakers?: number,
+    eventId?: string,
+    source: 'microphone' | 'tab' = 'microphone',
+    includeMicrophone = false,
+  ): Promise<void> {
     if (
       this.snapshot.phase !== 'idle' &&
       this.snapshot.phase !== 'done' &&
       this.snapshot.phase !== 'failed'
     )
       return;
-    this.set({ ...idle, phase: 'starting', unfinished: this.snapshot.unfinished });
+    this.set({ ...idle, phase: 'starting', source, unfinished: this.snapshot.unfinished });
     let stream: MediaStream | undefined;
     try {
-      stream = await openMicrophone();
+      if (source === 'tab') {
+        this.tab = await openTab(includeMicrophone);
+        stream = this.tab.stream;
+      } else {
+        stream = await openMicrophone();
+      }
       const store = await this.store();
       const runner = await this.uploads();
       const id = uuid();
@@ -148,15 +170,20 @@ class RecorderSession {
         ...(speakers && { speakers }),
         ...(eventId && { eventId }),
       });
-      this.attachAudio(stream);
+      if (source === 'microphone') this.attachAudio(stream);
       this.capture = capture;
       capture.begin();
       await this.holdScreen();
       window.addEventListener('beforeunload', keepOpen);
       document.addEventListener('visibilitychange', this.onVisibility);
       this.set({ phase: 'recording', recordingId: id });
+      this.tab?.onEnded(() => {
+        this.set({ error: 'Tab sharing stopped. Saving the recording.' });
+        void this.stop();
+      });
     } catch (error) {
       for (const track of stream?.getTracks() ?? []) track.stop();
+      this.teardown();
       this.fail(error);
     }
   }
@@ -247,6 +274,8 @@ class RecorderSession {
     document.removeEventListener('visibilitychange', this.onVisibility);
     void this.wakeLock?.release();
     void this.audio?.close();
+    this.tab?.close();
+    this.tab = undefined;
     this.audio = undefined;
     this.analyser = undefined;
     this.capture = undefined;
