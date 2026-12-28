@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.4](https://github.com/dennisklappe/openminutes/compare/v0.5.3...v0.5.4) (2026-12-22)
+
+
+### Bug Fixes
+
+* **bot:** name the stage when the Google sign-in times out ([#86](https://github.com/dennisklappe/openminutes/issues/86)) ([843a092](https://github.com/dennisklappe/openminutes/commit/843a092bd2d653a6f744362b420a0d35673a75c9))
+
 ## [0.5.3](https://github.com/dennisklappe/openminutes/compare/v0.5.2...v0.5.3) (2026-12-15)
 
 
