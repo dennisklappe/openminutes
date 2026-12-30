@@ -45,6 +45,7 @@ function fakeBrowser(script: Script) {
     url: () => url,
     locator: (selector) => ({
       isVisible: () => Promise.resolve(visible.has(selector)),
+      count: () => Promise.resolve(visible.has(selector) ? 1 : 0),
       fill: (value) => {
         fills.push(`${selector}=${value}`);
         return Promise.resolve();
