@@ -12,7 +12,9 @@ export const contextOptions = (storageState?: GoogleStorageState) => ({
 
 export interface LoginLocator {
   isVisible(): Promise<boolean>;
-  fill(value: string): Promise<void>;
+  /** How many elements match, visible or not. */
+  count(): Promise<number>;
+  fill(value: string, options?: { force?: boolean }): Promise<void>;
   click(): Promise<void>;
 }
 

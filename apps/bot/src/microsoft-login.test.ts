@@ -56,6 +56,7 @@ function fakeSignIn(steps: Step[]) {
     url: () => step().url,
     locator: (selector) => ({
       isVisible: () => Promise.resolve(step().visible?.includes(selector) ?? false),
+      count: () => Promise.resolve(step().visible?.includes(selector) ? 1 : 0),
       fill: (value) => {
         fills.push(`${selector}=${value}`);
         return Promise.resolve();
