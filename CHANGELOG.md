@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.5.5](https://github.com/dennisklappe/openminutes/compare/v0.5.4...v0.5.5) (2026-12-30)
+
+
+### Bug Fixes
+
+* **bot:** fill the Google authenticator code when the field is present but not visible ([#89](https://github.com/dennisklappe/openminutes/issues/89)) ([b2378f9](https://github.com/dennisklappe/openminutes/commit/b2378f941a2409c5067e9963cadc671478704f52))
+
 ## [0.5.4](https://github.com/dennisklappe/openminutes/compare/v0.5.3...v0.5.4) (2026-12-22)
 
 
