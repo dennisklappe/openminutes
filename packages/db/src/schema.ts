@@ -130,6 +130,8 @@ export const meetings = pgTable(
     trimEndMs: integer('trim_end_ms'),
     claimedAt: timestamptz('claimed_at'),
     heartbeatAt: timestamptz('heartbeat_at'),
+    /** Watchdog deadline for a join extended by manual assistance. */
+    joinDeadlineAt: timestamptz('join_deadline_at'),
     status: text('status', { enum: meetingStatuses }).notNull().default('scheduled'),
     error: text('error'),
     createdAt: timestamptz('created_at').notNull().defaultNow(),

@@ -92,7 +92,13 @@ export async function claimSlot(
     }
     await tx
       .update(meetings)
-      .set({ status: 'joining', error: null, claimedAt, heartbeatAt: claimedAt })
+      .set({
+        status: 'joining',
+        error: null,
+        claimedAt,
+        heartbeatAt: claimedAt,
+        joinDeadlineAt: null,
+      })
       .where(eq(meetings.id, meetingId));
     return 'claimed';
   });

@@ -7,6 +7,21 @@ export interface JoinOptions {
   lobbyTimeoutMs: number;
   signedIn?: boolean;
   onLobby: () => void | Promise<void>;
+  meetAssistance?: MeetJoinAssistance;
+}
+
+export type MeetJoinStage = 'prejoin' | 'lobby' | 'connected';
+
+export class MeetJoinResumed extends Error {
+  constructor(readonly stage: MeetJoinStage) {
+    super('Manual assistance ended');
+  }
+}
+
+export interface MeetJoinAssistance {
+  run<T>(operation: () => Promise<T>): Promise<T>;
+  waitForHelp(error: unknown): Promise<never>;
+  complete(): boolean;
 }
 
 export type JoinFailureReason =

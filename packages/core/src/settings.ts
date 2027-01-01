@@ -51,6 +51,7 @@ const definitions = {
   'bot.google_credentials': { secret: true, default: undefined },
   'bot.google_keepalive': { secret: false, default: undefined },
   'bot.google_notify': { secret: false, default: 'true' },
+  'bot.google_join_assistance': { secret: false, default: 'false' },
   'bot.google_alert_sent_at': { secret: false, default: undefined },
   'bot.microsoft_session': { secret: true, default: undefined },
   'bot.microsoft_session_expired': { secret: false, default: undefined },

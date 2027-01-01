@@ -46,7 +46,7 @@ export async function failStuckMeetings(
   now: Date = new Date(),
 ): Promise<StuckMeeting[]> {
   const ago = (ms: number) => new Date(now.getTime() - ms);
-  const joinDeadline = ago(limits.lobbyTimeoutSeconds * 1000 + JOIN_GRACE_MS);
+  const joinLimitMs = limits.lobbyTimeoutSeconds * 1000 + JOIN_GRACE_MS;
   const durationDeadline = ago(limits.maxDurationMinutes * 60_000 + RECORDING_GRACE_MS);
   const lastSignal = sql`coalesce(${meetings.heartbeatAt}, ${meetings.claimedAt}, ${meetings.startedAt}, ${meetings.createdAt})`;
   const failed: StuckMeeting[] = [];
@@ -72,7 +72,10 @@ export async function failStuckMeetings(
     'lobby',
     and(
       inArray(meetings.status, JOINING),
-      lt(sql`coalesce(${meetings.claimedAt}, ${meetings.createdAt})`, joinDeadline),
+      lt(
+        sql`coalesce(${meetings.joinDeadlineAt}, coalesce(${meetings.claimedAt}, ${meetings.createdAt}) + ${joinLimitMs} * interval '1 millisecond')`,
+        now,
+      ),
     ),
     lobbyTimeoutMessage(limits.lobbyTimeoutSeconds),
   );

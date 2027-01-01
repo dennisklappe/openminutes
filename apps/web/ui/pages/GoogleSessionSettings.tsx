@@ -5,6 +5,7 @@ import { SettingsCard } from '../SettingsCard.js';
 import { useSettingsForm } from '../useSettingsForm.js';
 import { AlertIcon, CheckIcon } from '../icons.js';
 import { BotCredentialsCard } from './BotCredentialsCard.js';
+import { GoogleBrowserSignIn } from './GoogleBrowserSignIn.js';
 
 const headline = {
   missing: 'No Google account: the bot joins Google Meet as a guest.',
@@ -67,8 +68,8 @@ function SessionCard({
       description={
         <>
           Use a dedicated Google account, never a personal one. Sign in with the email and password
-          below, or import a session file made on a computer with a browser, see the &quot;Signing
-          the Meet bot in&quot; guide.
+          below, use the server browser, or import a session file, see the &quot;Signing the Meet
+          bot in&quot; guide.
         </>
       }
       actions={
@@ -116,6 +117,42 @@ function SessionCard({
   );
 }
 
+function JoinAssistanceCard({
+  state,
+  onChanged,
+}: {
+  state: GoogleSessionDto;
+  onChanged: (next: GoogleSessionDto) => void;
+}) {
+  const form = useSettingsForm({ enabled: state.joinAssistance }, async (draft) => {
+    const next = await api.setGoogleJoinAssistance(draft.enabled);
+    onChanged(next);
+    return { enabled: next.joinAssistance };
+  });
+  return (
+    <SettingsCard
+      form={form}
+      title="Google Meet join assistance"
+      description="Show the bot's browser on the meeting page while it joins. Changes apply to new join attempts."
+    >
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={form.draft.enabled}
+          onChange={(event) => {
+            form.patch({ enabled: event.target.checked });
+          }}
+        />
+        Enable the interactive browser during Google Meet joining
+      </label>
+      <p className="hint">
+        Other administrators can see and control the browser. Each manual intervention is limited to
+        five minutes.
+      </p>
+    </SettingsCard>
+  );
+}
+
 export function GoogleSessionSettings() {
   const [state, setState] = useState<GoogleSessionDto>();
 
@@ -127,6 +164,8 @@ export function GoogleSessionSettings() {
 
   return (
     <>
+      <GoogleBrowserSignIn onChanged={setState} />
+      <JoinAssistanceCard state={state} onChanged={setState} />
       <SessionCard state={state} onChanged={setState} />
       <BotCredentialsCard
         credentials={state.credentials}

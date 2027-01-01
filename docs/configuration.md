@@ -20,6 +20,8 @@ Almost everything lives in the Settings page (stored in Postgres). The environme
 
 `compose.yaml` sets the database connection and lists all defaults.
 
+For the [interactive Google sign-in browser](meet-sign-in.md#interactive-server-browser), Compose also sets `OPENMINUTES_BOT_BROWSER_URL=http://bot:3001` on web. Outside Compose it defaults to `http://127.0.0.1:3001`. The bot listens internally on `OPENMINUTES_BROWSER_PORT` (default `3001`); keep it private and use the same `OPENMINUTES_SECRET` on both services.
+
 ## Settings in the UI
 
 Every card that edits values works the same way: change it, then press Save changes (off until you change something). Nothing saves by itself. Buttons such as Test connection, Connect or Forget act at once and are not a save.

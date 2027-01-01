@@ -38,12 +38,14 @@ export function googleSessionRoutes({ settings }: { settings: SettingsStore }): 
   });
 
   const read = async (): Promise<GoogleSessionDto> => {
-    const [{ status, expiresAt }, credentials, keepAlive, notify] = await Promise.all([
-      loadGoogleSessionInfo(settings),
-      loadGoogleCredentialsInfo(settings),
-      loadKeepAlive(settings),
-      notificationsEnabled(settings),
-    ]);
+    const [{ status, expiresAt }, credentials, keepAlive, notify, joinAssistance] =
+      await Promise.all([
+        loadGoogleSessionInfo(settings),
+        loadGoogleCredentialsInfo(settings),
+        loadKeepAlive(settings),
+        notificationsEnabled(settings),
+        settings.get('bot.google_join_assistance'),
+      ]);
     return {
       status,
       expiresAt: expiresAt?.toISOString() ?? null,
@@ -51,6 +53,7 @@ export function googleSessionRoutes({ settings }: { settings: SettingsStore }): 
       keepAlive: keepAlive ?? null,
       needsAttention: keepAlive?.status === 'needs_attention' || status === 'expired',
       notify,
+      joinAssistance: joinAssistance === 'true',
     };
   };
 
@@ -89,6 +92,13 @@ export function googleSessionRoutes({ settings }: { settings: SettingsStore }): 
     const body = z.object({ notify: z.boolean() }).safeParse(await c.req.json().catch(() => null));
     if (!body.success) return c.json({ error: 'Send notify as true or false' }, 400);
     await settings.set('bot.google_notify', String(body.data.notify));
+    return c.json(await read());
+  });
+
+  routes.put('/bot/google-join-assistance', async (c) => {
+    const body = z.object({ enabled: z.boolean() }).safeParse(await c.req.json().catch(() => null));
+    if (!body.success) return c.json({ error: 'Send enabled as true or false' }, 400);
+    await settings.set('bot.google_join_assistance', String(body.data.enabled));
     return c.json(await read());
   });
 

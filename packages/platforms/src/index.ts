@@ -8,11 +8,14 @@ export {
   JoinError,
   type JoinFailureReason,
   type JoinOptions,
+  MeetJoinResumed,
+  type MeetJoinStage,
+  type MeetJoinAssistance,
   type MeetingState,
   type RoomSnapshot,
 } from './types.js';
 export type { Platform } from './types.js';
-export { meet } from './meet.js';
+export { detectMeetJoinStage, meet } from './meet.js';
 export { teams } from './teams.js';
 export { whereby } from './whereby.js';
 export { defaultMeetingTitle, parseMeetingLink, type MeetingLink } from './meeting-link.js';
