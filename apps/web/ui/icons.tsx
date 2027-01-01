@@ -173,6 +173,13 @@ export function PhoneIcon({ size = 18 }: { size?: number }) {
   );
 }
 
+export const BrowserTabIcon = () => (
+  <Svg>
+    <rect x="1.5" y="2.5" width="13" height="11" rx="1.5" />
+    <path d="M1.5 5.5h13M4 4h.1M6 4h.1" />
+  </Svg>
+);
+
 export function PlatformIcon({
   platform,
 }: {

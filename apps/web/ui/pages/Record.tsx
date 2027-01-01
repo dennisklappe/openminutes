@@ -4,6 +4,7 @@ import { Brand } from '../Brand.js';
 import { useConfirm } from '../Confirm.js';
 import { EventPicker, useLinkableEvents, windowAround } from '../EventPicker.js';
 import { formatDuration } from '../format.js';
+import { BrowserTabIcon, PhoneIcon } from '../icons.js';
 import { ConsentDialog } from '../recorder/ConsentDialog.js';
 import {
   useFinishRedirect,
@@ -16,6 +17,7 @@ import { LevelMeter } from '../recorder/LevelMeter.js';
 import { recorderSession, type Phase } from '../recorder/session.js';
 import { SpeakerCountSelect } from '../recorder/SpeakerCountSelect.js';
 import { loadSpeakerPreference, saveSpeakerPreference } from '../recorder/speakerPreference.js';
+import { tabCaptureUnavailableReason } from '../recorder/tab.js';
 import { UnfinishedBanner } from '../recorder/UnfinishedBanner.js';
 import '../recorder/recorder.css';
 
@@ -35,17 +37,19 @@ const WAKE_HINT =
   'Keep this screen on while recording; your phone may stop recording when it sleeps.';
 
 function Notices() {
-  const { wakeLock, wasHidden, error, phase, waiting } = useRecorderSession();
+  const { wakeLock, wasHidden, error, phase, waiting, source } = useRecorderSession();
   const online = useOnline();
   const live = phase === 'recording' || phase === 'paused';
   useTicker(live, 1000);
   const gap = live && recorderSession.hasGap();
   return (
     <div className="record-notices" aria-live="polite">
-      {live && (wakeLock === 'unsupported' || wakeLock === 'refused') && (
-        <p className="notice warn">{WAKE_HINT}</p>
-      )}
-      {live && wasHidden && (
+      {live &&
+        source === 'microphone' &&
+        (wakeLock === 'unsupported' || wakeLock === 'refused') && (
+          <p className="notice warn">{WAKE_HINT}</p>
+        )}
+      {live && source === 'microphone' && wasHidden && (
         <p className="notice warn">
           This page was in the background. Your phone may have paused the recording, so check the
           length when you are done.
@@ -89,6 +93,12 @@ function Stage() {
     void recorderSession.stop();
   };
   const [speakers, setSpeakers] = useState(loadSpeakerPreference);
+  const [source, setSource] = useState<'microphone' | 'tab'>(session.source);
+  const [includeMicrophone, setIncludeMicrophone] = useState(
+    () => session.source === 'tab' && Boolean(recorderSession.microphoneAnalyser),
+  );
+  const [asking, setAsking] = useState(false);
+  const config = usePhoneConfig();
   const now = useMemo(() => new Date(), []);
   const range = useMemo(() => windowAround(now, 3, 24), [now]);
   const found = useLinkableEvents(range.from, range.to);
@@ -104,14 +114,67 @@ function Stage() {
     if (suggestedId && hint) setSpeakers(hint);
   }, [suggestedId, suggestedPeople]);
   const busy = phase === 'starting' || phase === 'stopping' || phase === 'uploading';
+  const tabUnavailable = tabCaptureUnavailableReason();
 
   return (
     <section className="record-stage" aria-label="Recorder">
+      {!live && (
+        <div className="record-source" role="group" aria-label="Audio source">
+          <div className="record-source-buttons">
+            <button
+              type="button"
+              aria-pressed={source === 'microphone'}
+              disabled={busy || !config}
+              onClick={() => {
+                setSource('microphone');
+              }}
+            >
+              <PhoneIcon /> Microphone
+            </button>
+            <span
+              className="record-source-tab"
+              title={tabUnavailable}
+              tabIndex={tabUnavailable ? 0 : undefined}
+              aria-describedby={tabUnavailable ? 'record-tab-unavailable' : undefined}
+            >
+              <button
+                type="button"
+                aria-pressed={source === 'tab'}
+                disabled={busy || !config || Boolean(tabUnavailable)}
+                onClick={() => {
+                  setSource('tab');
+                }}
+              >
+                <BrowserTabIcon /> Browser tab
+              </button>
+            </span>
+          </div>
+          {tabUnavailable && <p id="record-tab-unavailable">{tabUnavailable}</p>}
+          {source === 'tab' && (
+            <>
+              <label>
+                <input
+                  type="checkbox"
+                  checked={includeMicrophone}
+                  disabled={busy}
+                  onChange={(event) => {
+                    setIncludeMicrophone(event.target.checked);
+                  }}
+                />{' '}
+                Include my microphone
+              </label>
+              <p>
+                Press the red record button, then choose a browser tab and enable audio sharing.
+              </p>
+            </>
+          )}
+        </div>
+      )}
       <div className="record-time" role="timer" aria-label="Elapsed time">
         {formatDuration(elapsed)}
       </div>
       <p className="record-state" data-phase={phase}>
-        {STATE_TEXT[phase]}
+        {phase === 'starting' && source === 'tab' ? 'Starting tab audio' : STATE_TEXT[phase]}
         {phase === 'uploading' && session.chunks > 0 && (
           <>
             {' '}
@@ -119,7 +182,26 @@ function Stage() {
           </>
         )}
       </p>
-      <LevelMeter analyser={phase === 'recording' ? recorderSession.analyser : undefined} />
+      {source === 'tab' ? (
+        <div className="record-levels">
+          <span>Tab audio</span>
+          <LevelMeter
+            analyser={phase === 'recording' ? recorderSession.tabAnalyser : undefined}
+            label="Tab audio level"
+          />
+          {includeMicrophone && (
+            <>
+              <span>Microphone</span>
+              <LevelMeter
+                analyser={phase === 'recording' ? recorderSession.microphoneAnalyser : undefined}
+                label="Microphone level"
+              />
+            </>
+          )}
+        </div>
+      ) : (
+        <LevelMeter analyser={phase === 'recording' ? recorderSession.analyser : undefined} />
+      )}
       {!live && (
         <EventPicker
           events={events}
@@ -164,37 +246,14 @@ function Stage() {
             <span className="record-side-spacer" />
           </>
         ) : (
-          <RecordStart disabled={busy} speakers={speakers} eventId={eventId} />
+          <RecordStart
+            disabled={busy || !config}
+            onStart={() => {
+              setAsking(true);
+            }}
+          />
         )}
       </div>
-      <Notices />
-    </section>
-  );
-}
-
-function RecordStart({
-  disabled,
-  speakers,
-  eventId,
-}: {
-  disabled: boolean;
-  speakers: number | undefined;
-  eventId: string | undefined;
-}) {
-  const config = usePhoneConfig();
-  const [asking, setAsking] = useState(false);
-  return (
-    <>
-      <button
-        className="record-button"
-        aria-label="Start recording"
-        disabled={disabled || !config}
-        onClick={() => {
-          setAsking(true);
-        }}
-      >
-        <span />
-      </button>
       {asking && config && (
         <ConsentDialog
           text={config.consentText}
@@ -203,11 +262,25 @@ function RecordStart({
           }}
           onConfirm={() => {
             setAsking(false);
-            void recorderSession.start(speakers, eventId);
+            void recorderSession.start(speakers, eventId, source, includeMicrophone);
           }}
         />
       )}
-    </>
+      <Notices />
+    </section>
+  );
+}
+
+function RecordStart({ disabled, onStart }: { disabled: boolean; onStart: () => void }) {
+  return (
+    <button
+      className="record-button"
+      aria-label="Start recording"
+      disabled={disabled}
+      onClick={onStart}
+    >
+      <span />
+    </button>
   );
 }
 
@@ -221,7 +294,8 @@ export function Record() {
         <div>
           <h1>Record</h1>
           <p className="lede">
-            Record a conversation with this device. It is transcribed afterwards.
+            Record a conversation with your microphone or a browser tab. It is transcribed
+            afterwards.
           </p>
         </div>
       </header>

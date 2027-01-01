@@ -2,7 +2,13 @@ import { useEffect, useRef } from 'react';
 
 const BARS = 24;
 
-export function LevelMeter({ analyser }: { analyser: AnalyserNode | undefined }) {
+export function LevelMeter({
+  analyser,
+  label = 'Microphone level',
+}: {
+  analyser: AnalyserNode | undefined;
+  label?: string;
+}) {
   const meter = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const element = meter.current;
@@ -24,7 +30,7 @@ export function LevelMeter({ analyser }: { analyser: AnalyserNode | undefined })
     };
   }, [analyser]);
   return (
-    <div className="level-meter" ref={meter} role="img" aria-label="Microphone level">
+    <div className="level-meter" ref={meter} role="img" aria-label={label}>
       {Array.from({ length: BARS }, (_, i) => (
         <i key={i} style={{ '--at': (i + 1) / BARS } as React.CSSProperties} />
       ))}
